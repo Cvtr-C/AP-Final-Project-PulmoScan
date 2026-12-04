@@ -74,7 +74,7 @@ final_work/
 ├── pyproject.toml                       # Configuração do projeto e dependências gerenciadas pelo uv
 ├── uv.lock                              # Lockfile de dependências do uv
 ├── requirements.txt                     # Lista fixa de dependências usada no build Docker
-├── DockerFile                           # Receita da imagem Docker (Python 3.14 slim, usuário não-root)
+├── Dockerfile                           # Receita da imagem Docker (Python 3.14 slim, usuário não-root)
 ├── database.db                          # Banco SQLite (criado automaticamente na primeira execução)
 ├── uploads/                             # Arquivos enviados (criado automaticamente na execução)
 │   ├── doctors/                         # Fotos de perfil dos médicos
@@ -213,7 +213,7 @@ uvicorn main:app --reload
 
 ## 7. Como Rodar com Docker
 
-O projeto inclui um arquivo **`DockerFile`** baseado em `python:3.14-slim-trixie` que instala apenas as dependências enxutas de execução listadas em `requirements.txt` (sem o peso de frameworks de treino como PyTorch/Ultralytics) e executa a aplicação com usuário não-root (`app`) na porta `8000`.
+O projeto inclui um arquivo **`Dockerfile`** baseado em `python:3.14-slim-trixie` que instala apenas as dependências enxutas de execução listadas em `requirements.txt` (sem o peso de frameworks de treino como PyTorch/Ultralytics) e executa a aplicação com usuário não-root (`app`) na porta `8000`.
 
 ### Pré-requisitos
 
@@ -222,10 +222,8 @@ O projeto inclui um arquivo **`DockerFile`** baseado em `python:3.14-slim-trixie
 
 ### 1. Construir a imagem Docker
 
-> **Atenção ao nome do arquivo no Linux:** como o arquivo se chama `DockerFile` (com `F` maiúsculo), utilize explicitamente a flag `-f DockerFile` no comando de build.
-
 ```bash
-docker build -f DockerFile -t pulmoscan-api .
+docker build -t pulmoscan-api .
 ```
 
 ### 2. Executar o container
@@ -241,7 +239,7 @@ docker run --rm -p 8000:8000 --name pulmoscan pulmoscan-api
 ```bash
 docker run -d \
   -p 8000:8000 \
-  -v "$(pwd)/uploads:/app/uploads" \
+  -v pulmoscan-uploads:/app/uploads \
   --name pulmoscan \
   pulmoscan-api
 ```
