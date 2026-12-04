@@ -67,7 +67,7 @@ def create(
             {
                 "patient_id": patient_id,
                 "doctor_id": doctor_id,
-                "image_path": img_path,
+                "img_path": img_path,
                 "result": result,
                 "confidence": confidence,
                 "observations": observations,
