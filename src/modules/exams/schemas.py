@@ -20,7 +20,7 @@ class ExamResponse(ExamsBase):
     id: UUID
     patient_id: UUID
     doctor_id: UUID
-    image_path: str
+    img_path: str
     result: CovidResult
     confidence: float
     patient: PatientSummary | None = None
