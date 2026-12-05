@@ -45,7 +45,7 @@ class PatientSummary(SQLModel):
 
 class ExamSummary(SQLModel):
     id: UUID
-    image_path: str
+    img_path: str
     result: CovidResult
     confidence: float
     observations: str | None = None
