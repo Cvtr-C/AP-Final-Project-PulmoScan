@@ -17,6 +17,8 @@ class DoctorsBase(SQLModel):
     name: str = Field(min_length=2, max_length=100)
     age: int = Field(ge=MIN_DOCTOR_AGE, le=MAX_DOCTOR_AGE)
     title: DoctorTitle
+    specialization: str = Field(min_length=2, max_length=200)
+    presentation: str | None = Field(default=None, max_length=1500)
 
 
 class Doctor(BaseEntity, DoctorsBase, table=True):

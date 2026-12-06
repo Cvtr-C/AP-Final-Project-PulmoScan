@@ -14,9 +14,11 @@ class DoctorCreate(DoctorsBase):
 
 
 class DoctorUpdate(SQLModel):
-    name: str | None = None
+    name: str | None = Field(default=None, min_length=2, max_length=100)
     age: int | None = Field(default=None, ge=21, le=99)
     title: DoctorTitle | None = None
+    specialization: str | None = Field(default=None, min_length=2, max_length=200)
+    presentation: str | None = Field(default=None, max_length=1500)
 
 
 class DoctorResponse(DoctorsBase):

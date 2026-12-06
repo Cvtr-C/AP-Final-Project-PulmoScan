@@ -15,6 +15,8 @@ class DoctorSummary(SQLModel):
     name: str
     title: DoctorTitle
     age: int
+    specialization: str
+    presentation: str | None = None
     credential: str
     photo_path: str | None = None
 

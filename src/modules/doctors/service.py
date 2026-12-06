@@ -28,7 +28,7 @@ def read(
 ) -> list[Doctor]:
     query = select(Doctor).where(Doctor.deleted_at.is_(None))
     if search:
-        query = query.where(col(Doctor.name).inlike(f"%{search}%"))
+        query = query.where(col(Doctor.name).ilike(f"%{search}%"))
 
     return list(session.exec(query.offset(offset).limit(limit)).all())
 
@@ -48,6 +48,10 @@ def update(session: Session, doctor_id: UUID, data: DoctorUpdate) -> Doctor:
     exist_doctor = read_one(session, doctor_id)
 
     doctor = data.model_dump(exclude_unset=True)
+    for field in ("name", "age", "title", "specialization"):
+        if doctor.get(field) is None:
+            doctor.pop(field, None)
+
     exist_doctor.sqlmodel_update(doctor)
 
     session.add(exist_doctor)
