@@ -1,6 +1,8 @@
 from .schemas import DoctorCreate, DoctorUpdate
 from .models import Doctor
-from src.shared.generators.code_doctor_generator import gerated_doctor_credential
+from src.shared.generators.code_doctor_generator import (
+    gerated_doctor_credential,
+)
 from src.shared.storage import delete_image, save_image
 
 from sqlmodel import select, Session, func, col

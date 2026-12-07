@@ -1,12 +1,20 @@
 from fastapi import APIRouter, Query, status, File, UploadFile
-from .schemas import (
+from src.modules.patients.schemas import (
     PatientCreate,
     PatientUpdate,
     PatientResponse,
     PatientDetailResponse,
 )
 from database import SessionDep
-from .service import create, read, read_one, update, delete, delete_photo, upload_photo
+from src.modules.patients.service import (
+    create,
+    read,
+    read_one,
+    update,
+    delete,
+    delete_photo,
+    upload_photo,
+)
 from typing import Annotated
 from uuid import UUID
 

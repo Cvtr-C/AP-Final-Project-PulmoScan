@@ -5,8 +5,12 @@ from fastapi import APIRouter, File, Form, Query, UploadFile, status
 
 from database import SessionDep
 from .classification.inference import OnnxSessionDep
-from .schemas import ExamPredictResponse, ExamResponse, ExamUpdate
-from .service import (
+from src.modules.exams.schemas import (
+    ExamPredictResponse,
+    ExamResponse,
+    ExamUpdate,
+)
+from src.modules.exams.service import (
     create,
     delete,
     predict_preview,

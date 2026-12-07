@@ -1,375 +1,330 @@
+# PulmoScan — Triagem Auxiliar de COVID-19 em Tomografias Pulmonares
 
-# PulmoScan API — Backend do Projeto Final de Programação Avançada
+Projeto final da disciplina de **Programação Avançada (PA)**. O PulmoScan é um sistema web para o gerenciamento clínico de **médicos**, **pacientes** e **exames de tomografia computadorizada (TC) de tórax**, com um modelo de aprendizado profundo (**Ultralytics YOLO26s-cls** exportado em **ONNX**) que classifica cada tomografia como **COVID-19** ou **Não COVID-19**.
 
-Backend desenvolvido em **FastAPI** como **projeto final da disciplina de Programação Avançada (PA)**. A aplicação disponibiliza uma API REST para o gerenciamento clínico de **médicos**, **pacientes** e **exames de tomografia computadorizada (TC) pulmonar**, integrada a um modelo de aprendizado profundo (**Ultralytics YOLO26s-cls** exportado em **ONNX**) para classificação auxiliar de imagens em **COVID-19** ou **Não COVID-19**.
+O projeto tem duas partes independentes, que rodam em processos separados e se comunicam por HTTP:
+
+| Parte | Pasta | Tecnologias | Porta padrão |
+| :--- | :--- | :--- | :--- |
+| **Backend** (API REST) | [`backend/`](backend) | Python 3.14, FastAPI, SQLModel, SQLite, ONNX Runtime | `8000` |
+| **Frontend** (interface web) | [`frontend/`](frontend) | React 18, TypeScript, Vite | `5173` |
+
+> **Aviso:** projeto com finalidade exclusivamente acadêmica. As predições do modelo **não substituem avaliação, laudo ou diagnóstico médico profissional** e não possuem validação clínica ou regulatória.
 
 ---
 
 ## Sumário
 
-1. [Visão Geral e Funcionalidades](#1-visão-geral-e-funcionalidades)
-2. [Tecnologias Utilizadas](#2-tecnologias-utilizadas)
-3. [Arquitetura e Estrutura do Projeto](#3-arquitetura-e-estrutura-do-projeto)
-4. [Como o Sistema Funciona](#4-como-o-sistema-funciona)
-5. [Modelo de Inteligência Artificial (ONNX)](#5-modelo-de-inteligência-artificial-onnx)
-6. [Como Rodar Localmente com `uv`](#6-como-rodar-localmente-com-uv)
-7. [Como Rodar com Docker](#7-como-rodar-com-docker)
-8. [Como Acessar a Documentação e os Endpoints](#8-como-acessar-a-documentação-e-os-endpoints)
-9. [Exemplos Práticos de Uso](#9-exemplos-práticos-de-uso)
-10. [Limitações Conhecidas](#10-limitações-conhecidas)
-11. [Autor](#11-autor)
+1. [Funcionalidades](#1-funcionalidades)
+2. [Estrutura do repositório](#2-estrutura-do-repositório)
+3. [Como rodar o projeto](#3-como-rodar-o-projeto)
+4. [Backend em detalhes](#4-backend-em-detalhes)
+5. [Frontend em detalhes](#5-frontend-em-detalhes)
+6. [Modelo de IA (ONNX)](#6-modelo-de-ia-onnx)
+7. [Endpoints da API](#7-endpoints-da-api)
+8. [Exemplos com `curl`](#8-exemplos-com-curl)
+9. [Limitações conhecidas](#9-limitações-conhecidas)
+10. [Autor](#10-autor)
 
 ---
 
-## 1. Visão Geral e Funcionalidades
+## 1. Funcionalidades
 
-O sistema é estruturado sobre três entidades centrais interligadas (`Doctor` ↔ `Patient` ↔ `Exam`), utilizando persistência relacional com **SQLite/SQLModel**, validadores dedicados de domínio e armazenamento local de mídia:
-
-- **Médicos (`doctors`):**
-  - Cadastro, listagem com paginação (`offset` e `limit`), busca por nome (`search`), consulta detalhada, atualização parcial (`PATCH`) e exclusão lógica (*soft delete*).
-  - Geração automática e única de credencial no formato `00.000-00` (`code_doctor_generator.py`) combinada com validação de integridade da credencial (`code_doctor_validator.py`).
-  - Contagem automática de pacientes ativos (`patients_count`) e retorno da lista de pacientes vinculados na rota de detalhe (`GET /doctors/{doctor_id}`).
-  - Upload, substituição e exclusão de foto de perfil (`PUT` e `DELETE /doctors/{doctor_id}/photo`).
-
-- **Pacientes (`patients`):**
-  - Cadastro, listagem paginada ordenada alfabeticamente (A–Z), busca por nome ou CPF (com ou sem pontuação), filtro por médico responsável (`doctor_id`), consulta detalhada, atualização parcial e *soft delete*.
-  - Validação algorítmica e normalização de CPF (`cpf_validator.py`), armazenando apenas os 11 dígitos no banco e serializando com máscara (`000.000.000-00`) nas respostas JSON.
-  - Cálculo automático da idade (`age`) a partir de `birth_date`, contagem de exames ativos (`exams_count`) e recuperação automática do exame mais recente (`last_exam`).
-  - Retorno do médico responsável (`doctor`) e do histórico de exames (`exams`, ordenado do mais recente para o mais antigo) na consulta individual (`GET /patients/{patient_id}`).
-  - Upload, substituição e exclusão de foto de perfil (`PUT` e `DELETE /patients/{patient_id}/photo`).
-
-- **Exames e Classificação por IA (`exams`):**
-  - **Prévia de predição (`POST /exams/predict`):** recebe uma tomografia pulmonar, executa o modelo ONNX em memória RAM e retorna a classe prevista e o grau de confiança sem persistir no banco nem no disco.
-  - **Registro completo de exame (`POST /exams/`):** recebe `patient_id`, `doctor_id`, arquivo de imagem (`JPG`/`JPEG`/`PNG` de até 10 MB) e observações clínicas opcionais via `multipart/form-data`, executa a inferência no servidor, salva a tomografia em `uploads/exams/` com nome UUID e persiste o exame no SQLite.
-  - Listagem ordenada do mais recente para o mais antigo com filtro opcional por paciente (`patient_id`), retorno aninhado dos resumos de `patient` e `doctor`, atualização restrita às observações clínicas (`PATCH`) e *soft delete*.
-
-- **Arquivos Estáticos e Integração com Frontend:**
-  - Exposição direta das fotos de perfil e tomografias em `/uploads/...` via `StaticFiles`.
-  - `CORSMiddleware` configurado para integração direta com aplicações web.
+- **Médicos:** cadastro, listagem com busca, edição, exclusão e foto de perfil. Cada médico recebe uma **credencial única gerada automaticamente** no formato `00.000-00`.
+- **Pacientes:** cadastro com **validação de CPF**, listagem com busca por nome ou CPF, ficha completa com médico responsável e histórico de exames, edição, exclusão e foto de perfil.
+- **Exames:** o usuário envia uma tomografia (JPG ou PNG), vê uma **pré-visualização** da imagem, pode **analisar antes de salvar** e, ao registrar, o servidor classifica a imagem, guarda o arquivo e salva o resultado com o **grau de confiança**.
+- **Painel (dashboard):** visão geral com totais de exames, proporção de resultados positivos e negativos e evolução por mês.
+- **Exclusão lógica (*soft delete*):** registros excluídos recebem `deleted_at` e somem das listagens, mas o histórico permanece no banco.
+- **Tema claro e escuro**, com a escolha salva no navegador.
 
 ---
 
-## 2. Tecnologias Utilizadas
-
-| Camada | Tecnologia | Função no Projeto |
-| :--- | :--- | :--- |
-| **Linguagem** | Python 3.14+ | Runtime principal da aplicação |
-| **Framework Web** | FastAPI `0.165.0` + Uvicorn `0.54.0` | API REST, validação automática e documentação OpenAPI |
-| **Banco de Dados e ORM** | SQLModel `0.0.50` + SQLAlchemy `2.1.9` + SQLite | Modelagem relacional, schemas Pydantic e persistência local |
-| **Inferência de IA** | ONNX Runtime `1.32.0` | Execução do modelo `YOLO26s-cls` em CPU |
-| **Processamento de Imagem** | Pillow `13.0.0` + NumPy `2.5.5` | Decodificação, recorte central, redimensionamento e tensorização |
-| **Upload de Arquivos** | `python-multipart` `0.0.34` | Leitura de requisições `multipart/form-data` |
-| **Gerenciamento de Ambiente** | `uv` | Resolução de dependências e execução local em desenvolvimento |
-| **Containerização** | Docker (`python:3.14-slim-trixie`) | Empacotamento enxuto e execução isolada da API |
-
----
-
-## 3. Arquitetura e Estrutura do Projeto
-
-O projeto adota uma **arquitetura modular por domínio**, isolando constantes, modelos ORM, schemas de entrada/saída, camada de serviço e roteadores dentro de cada módulo, enquanto componentes reutilizáveis ficam centralizados em `src/shared/`.
+## 2. Estrutura do repositório
 
 ```text
 final_work/
-├── main.py                              # Ponto de entrada: FastAPI, lifespan, CORS, StaticFiles e routers
-├── database.py                          # Conexão SQLite, criação de tabelas e dependência SessionDep
-├── pyproject.toml                       # Configuração do projeto e dependências gerenciadas pelo uv
-├── uv.lock                              # Lockfile de dependências do uv
-├── requirements.txt                     # Lista fixa de dependências usada no build Docker
-├── Dockerfile                           # Receita da imagem Docker (Python 3.14 slim, usuário não-root)
-├── database.db                          # Banco SQLite (criado automaticamente na primeira execução)
-├── uploads/                             # Arquivos enviados (criado automaticamente na execução)
-│   ├── doctors/                         # Fotos de perfil dos médicos
-│   ├── patients/                        # Fotos de perfil dos pacientes
-│   └── exams/                           # Imagens de tomografia pulmonar
-└── src/
-    ├── modules/
-    │   ├── doctors/                     # Módulo de Médicos
-    │   │   ├── constants.py             # Enum DoctorTitle (Dr., Dra.)
-    │   │   ├── models.py                # Tabela Doctor, relacionamentos e @property patients_count
-    │   │   ├── schemas.py               # DoctorCreate, DoctorUpdate, DoctorResponse, DoctorDetailResponse
-    │   │   ├── service.py               # CRUD, geração de credencial, busca e gestão de foto
-    │   │   └── routes.py                # Endpoints /doctors
-    │   ├── patients/                    # Módulo de Pacientes
-    │   │   ├── constants.py             # Enum PatientGender
-    │   │   ├── models.py                # Tabela Patient, relacionamentos, exams_count e last_exam
-    │   │   ├── schemas.py               # PatientCreate, PatientUpdate, PatientResponse, PatientDetailResponse
-    │   │   ├── service.py               # CRUD, validação de CPF, busca por nome/CPF e gestão de foto
-    │   │   └── routes.py                # Endpoints /patients
-    │   └── exams/                       # Módulo de Exames e IA
-    │       ├── classification/
-    │       │   ├── __init__.py
-    │       │   ├── best.onnx            # Modelo YOLO26s-cls exportado em formato ONNX
-    │       │   └── inference.py         # Sessão ONNX, pré-processamento e função predict_covid
-    │       ├── constants.py             # Enum CovidResult (COVID-19, Não COVID-19)
-    │       ├── models.py                # Tabela Exam e chaves estrangeiras para Patient e Doctor
-    │       ├── schemas.py               # ExamPredictResponse, ExamUpdate e ExamResponse
-    │       ├── service.py               # Prévia, criação com IA, gravação segura e CRUD
-    │       └── routes.py                # Endpoints /exams
-    └── shared/
-        ├── models.py                    # BaseModel com UUID, timestamps e soft_delete()
-        ├── schemas.py                   # DoctorSummary, PatientSummary e ExamSummary (sem recursão infinita)
-        ├── storage.py                   # Validação, leitura, salvamento e remoção de imagens
-        ├── generators/
-        │   └── code_doctor_generator.py # Geração e formatação de credenciais médicas (00.000-00)
-        └── validators/
-            ├── code_doctor_validator.py # Validação da estrutura e integridade da credencial médica
-            └── cpf_validator.py         # Validação algorítmica e limpeza de CPF
+├── README.md                  # Este arquivo
+├── backend/                   # API em FastAPI
+│   ├── main.py                # Ponto de entrada: app, lifespan, CORS, arquivos estáticos e routers
+│   ├── database.py            # Conexão SQLite, criação das tabelas e dependência SessionDep
+│   ├── pyproject.toml         # Dependências (gerenciadas pelo uv)
+│   ├── uv.lock                # Lockfile do uv
+│   ├── requirements.txt       # Dependências fixas usadas no build Docker
+│   ├── Dockerfile             # Imagem Docker da API
+│   ├── database.db            # Banco SQLite (criado na primeira execução)
+│   ├── uploads/               # Fotos e tomografias enviadas (criado na execução)
+│   └── src/
+│       ├── modules/
+│       │   ├── doctors/       # constants, models, schemas, service, routes
+│       │   ├── patients/      # constants, models, schemas, service, routes
+│       │   └── exams/
+│       │       ├── classification/
+│       │       │   ├── best.onnx      # Pesos do modelo
+│       │       │   └── inference.py   # Sessão ONNX, pré-processamento e predict_covid
+│       │       └── (constants, models, schemas, service, routes)
+│       └── shared/
+│           ├── models.py      # BaseEntity: UUID, timestamps e soft_delete()
+│           ├── schemas.py     # DoctorSummary, PatientSummary, ExamSummary
+│           ├── storage.py     # Validação, gravação e remoção de imagens
+│           ├── generators/    # Geração da credencial médica
+│           └── validators/    # Validação de CPF e de credencial médica
+└── frontend/                  # Interface em React + Vite
+    ├── index.html
+    ├── package.json
+    ├── vite.config.ts
+    └── src/
+        ├── main.tsx           # Entrada da aplicação e importação dos estilos
+        ├── App.tsx            # Layout e escolha da página conforme a rota
+        ├── router.tsx         # Roteador próprio baseado em hash (#/patients)
+        ├── types.ts           # Tipos TypeScript dos dados da API
+        ├── pages/             # Dashboard, Patients, PatientDetail/New/Edit, Doctors, DoctorNew/Edit
+        ├── components/        # Sidebar, Topbar, PatientTable, PatientExams, Avatar, etc.
+        ├── services/api.ts    # Todas as chamadas HTTP ao backend
+        ├── hooks/             # useFetch, useDebounce
+        ├── utils/format.ts    # Formatação de datas e nomes
+        └── styles/            # CSS (dashboard, patients, forms, details, theme)
 ```
 
 ---
 
-## 4. Como o Sistema Funciona
+## 3. Como rodar o projeto
 
-### Ciclo de Vida da Aplicação (`lifespan`)
-Na inicialização do servidor (`main.py`), o bloco `lifespan` executa uma única vez:
-1. **`create_db_and_tables()`:** cria o arquivo `database.db` e inicializa as tabelas `doctors`, `patients` e `exams` com suas chaves estrangeiras caso ainda não existam.
-2. **`app.state.onnx_session = create_onnx_session()`:** carrega o arquivo `best.onnx` na memória RAM uma única vez. Todas as requisições de inferência reutilizam a mesma sessão via injeção de dependência (`OnnxSessionDep`), evitando recarregar o modelo a cada requisição.
-3. **Servidor de arquivos estáticos:** cria a pasta `uploads/` na raiz e a disponibiliza na rota `/uploads` via `StaticFiles`.
+O frontend depende do backend, então **suba o backend primeiro** e depois o frontend. Use **dois terminais**.
 
-### Camada Compartilhada (`src/shared/`)
-- **Validadores (`validators/`):** encapsulam as regras de domínio reutilizáveis fora das rotas e serviços — `cpf_validator.py` verifica dígitos verificadores e higieniza o CPF, enquanto `code_doctor_validator.py` valida a conformidade da credencial médica.
-- **Geradores (`generators/`):** `code_doctor_generator.py` gera e aplica a máscara `00.000-00` para a credencial única de cada médico.
-- **Armazenamento (`storage.py`):** centraliza a validação de formato (`JPG`, `JPEG`, `PNG`), limite de `10 MB`, leitura em memória (`read_valid_image`), persistência com UUID (`save_bytes` / `save_image`) e remoção segura de arquivos (`delete_image`).
-- **Schemas de resumo (`schemas.py`):** fornece `DoctorSummary`, `PatientSummary` e `ExamSummary` para expor relacionamentos aninhados sem causar imports circulares ou loops infinitos na serialização JSON.
+### 3.1 Backend
 
-### Fluxo de Registro de um Exame (`POST /exams/`)
-1. Confirma se o `patient_id` e o `doctor_id` existem e não sofreram *soft delete*.
-2. Valida extensão e tamanho da imagem em memória (`read_valid_image`).
-3. Executa a inferência no modelo ONNX **em memória RAM**, antes de gravar no disco. Mesmo que o cliente já tenha consultado `/exams/predict`, o servidor reexecuta a classificação no `POST /exams/` para garantir a integridade clínica do registro.
-4. Salva a tomografia em `uploads/exams/<uuid>.<ext>`.
-5. Grava o registro no SQLite. Em caso de erro no `commit`, executa `session.rollback()` e apaga o arquivo recém-gravado do disco para evitar arquivos órfãos.
+**Pré-requisitos:** Python 3.14+ e [`uv`](https://docs.astral.sh/uv/getting-started/installation/).
 
-### Exclusão Lógica (*Soft Delete*)
-Registros excluídos via `DELETE` recebem o timestamp em `deleted_at` (herdando `soft_delete()` de `src/shared/models.py`), mantendo o histórico clínico íntegro no banco e ocultando automaticamente registros inativos das listagens, contagens (`@property`) e relacionamentos aninhados (`@field_validator`).
-
----
-
-## 5. Modelo de Inteligência Artificial (ONNX)
-
-- **Arquitetura:** Ultralytics `YOLO26s-cls` (tarefa `classify`).
-- **Arquivo de pesos:** `src/modules/exams/classification/best.onnx`.
-- **Provedor de execução:** `CPUExecutionProvider` (execução em CPU via ONNX Runtime, dispensando GPU/CUDA ou PyTorch em produção).
-- **Especificação dos tensores:**
-  - **Entrada (`images`):** `tensor(float)` (`float32`), formato `[1, 3, 224, 224]` (*Batch, Channels, Height, Width* — padrão NCHW).
-  - **Saída (`output0`):** `tensor(float)` (`float32`), formato `[1, 2]` (probabilidades normalizadas com Softmax embutido no grafo ONNX).
-- **Pipeline de pré-processamento (`preprocess_image`):**
-  1. Leitura dos bytes diretamente em RAM (`io.BytesIO`) e conversão para 3 canais (`RGB`).
-  2. Recorte central quadrado e redimensionamento bilinear para `224 × 224` (`ImageOps.fit`).
-  3. Conversão para `np.float32` e normalização de `[0, 255]` para `[0.0, 1.0]`.
-  4. Transposição de `(H, W, C)` para `(C, H, W)` e adição do eixo de lote `(1, 3, 224, 224)`.
-- **Mapeamento de classes:**
-  - Índice `0` → `COVID-19` (`CovidResult.COVID`)
-  - Índice `1` → `Não COVID-19` (`CovidResult.NON_COVID`)
-
----
-
-## 6. Como Rodar Localmente com `uv`
-
-### Pré-requisitos
-- **Python 3.14+**
-- **`uv`** instalado ([documentação oficial do uv](https://docs.astral.sh/uv/getting-started/installation/))
-- Arquivo de pesos do modelo em `src/modules/exams/classification/best.onnx`
-
-### Passo a passo
-
-1. **Clone o repositório e acesse a pasta do projeto:**
-   ```bash
-   git clone <url-do-repositorio>
-   cd <pasta-do-repositorio>
-   ```
-
-2. **Sincronize o ambiente virtual e instale as dependências com `uv`:**
-   ```bash
-   uv sync
-   ```
-   > O `pyproject.toml` define `[tool.uv] package = false`, instruindo o `uv` a gerenciar o projeto como uma aplicação executável (sem tentar empacotá-lo como biblioteca).
-
-3. **Inicie o servidor FastAPI em modo de desenvolvimento:**
-   ```bash
-   uv run uvicorn main:app --reload
-   ```
-
-4. **Acesse a API:**
-   O servidor ficará ativo em **`http://127.0.0.1:8000`**. Na primeira inicialização, o banco `database.db` e o diretório `uploads/` são criados automaticamente na raiz.
-
-### Teste isolado da inferência ONNX (opcional)
-Para testar a classificação diretamente via terminal, sem subir o servidor HTTP:
 ```bash
-uv run python -c "from pathlib import Path; from src.modules.exams.classification.inference import create_onnx_session, predict_covid; s = create_onnx_session(); img = Path('CAMINHO_DA_IMAGEM.png').read_bytes(); print(predict_covid(s, img))"
+cd backend
+uv sync
+uv run uvicorn main:app --reload
 ```
 
-### Alternativa sem `uv` (`venv` + `requirements.txt`)
+- A API fica em **http://127.0.0.1:8000** e a documentação interativa em **http://127.0.0.1:8000/docs**.
+- Na primeira execução são criados automaticamente o banco `backend/database.db` e a pasta `backend/uploads/`.
+- **Rode sempre de dentro de `backend/`.** Os imports são absolutos a partir dessa pasta (`from src...`, `from database import ...`); rodar de outro diretório causa erro de importação.
+- Se aparecer o aviso `VIRTUAL_ENV ... does not match the project environment`, ele é inofensivo: significa que há outro ambiente virtual ativo no terminal. Use `deactivate` ou `uv run --active ...`.
+
+**Alternativa sem `uv`:**
+
 ```bash
+cd backend
 python3.14 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
----
+### 3.2 Frontend
 
-## 7. Como Rodar com Docker
-
-<<<<<<< HEAD
-O projeto inclui um arquivo **`Dockerfile`** baseado em `python:3.14-slim-trixie` que instala apenas as dependências enxutas de execução listadas em `requirements.txt` (sem o peso de frameworks de treino como PyTorch/Ultralytics) e executa a aplicação com usuário não-root (`app`) na porta `8000`.
-=======
-O arquivo **`DockerFile`** utiliza a imagem base `python:3.14-slim-trixie`, instala apenas as dependências enxutas de execução definidas em `requirements.txt` (sem o peso de frameworks de treinamento como PyTorch/Ultralytics) e roda a API com um usuário não-root (`app`) na porta `8000`.
->>>>>>> 68d6d2b8b69b6d7d6f1d6d85137c3c0596cd69c3
-
-### Pré-requisitos
-- **Docker** instalado e em execução.
-- Modelo `best.onnx` localizado em `src/modules/exams/classification/best.onnx`.
-
-### 1. Construir a imagem Docker
-<<<<<<< HEAD
-=======
-> **Observação no Linux:** como o arquivo se chama `DockerFile` (com `F` maiúsculo), passe explicitamente a flag `-f DockerFile` no comando de build.
->>>>>>> 68d6d2b8b69b6d7d6f1d6d85137c3c0596cd69c3
+**Pré-requisitos:** Node.js 20+ e npm.
 
 ```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Abra o endereço exibido pelo Vite, normalmente **http://localhost:5173**.
+
+Por padrão o frontend procura o backend em `http://127.0.0.1:8000`. Se o backend estiver em outro endereço, crie o arquivo `frontend/.env` com:
+
+```env
+VITE_API_URL=http://127.0.0.1:8000
+```
+
+Reinicie o `npm run dev` depois de alterar o `.env`.
+
+**Outros comandos do frontend:**
+
+```bash
+npm run typecheck   # verificação de tipos do TypeScript
+npm run build       # build de produção em frontend/dist
+npm run preview     # serve o build localmente
+```
+
+### 3.3 Backend com Docker (opcional)
+
+```bash
+cd backend
 docker build -t pulmoscan-api .
-```
 
-### 2. Executar o container
-
-**Execução simples (teste rápido):**
-```bash
+# teste rápido
 docker run --rm -p 8000:8000 --name pulmoscan pulmoscan-api
+
+# em segundo plano, mantendo as imagens enviadas
+docker run -d -p 8000:8000 -v pulmoscan-uploads:/app/uploads --name pulmoscan pulmoscan-api
 ```
 
-**Execução em segundo plano com persistência da pasta `uploads/`:**
-```bash
-docker run -d \
-  -p 8000:8000 \
-  -v pulmoscan-uploads:/app/uploads \
-  --name pulmoscan \
-  pulmoscan-api
-```
-
-### 3. Monitorar logs e encerrar o container
-```bash
-# Acompanhar os logs em tempo real
-docker logs -f pulmoscan
-
-# Parar e remover o container
-docker stop pulmoscan && docker rm pulmoscan
-```
-
-A aplicação ficará disponível em **`http://localhost:8000`**.
+A imagem usa `python:3.14-slim-trixie`, instala só as dependências de execução (`requirements.txt`, sem PyTorch/Ultralytics) e roda com usuário não-root na porta `8000`. O banco `database.db` fica dentro do container; sem volume, os dados somem quando o container é removido.
 
 ---
 
-## 8. Como Acessar a Documentação e os Endpoints
+## 4. Backend em detalhes
 
-Com o servidor em execução (localmente ou via Docker), acesse pelo navegador:
+A API usa uma **arquitetura modular por domínio**: cada módulo (`doctors`, `patients`, `exams`) tem suas constantes, modelos, schemas, serviço (regras de negócio) e rotas. O que é compartilhado fica em `src/shared/`.
 
-- **Swagger UI (documentação interativa para testar todas as rotas):** `http://127.0.0.1:8000/docs`
-- **ReDoc (documentação em formato leitura):** `http://127.0.0.1:8000/redoc`
-- **Especificação OpenAPI (JSON):** `http://127.0.0.1:8000/openapi.json`
-- **Arquivos estáticos (fotos e tomografias):** `http://127.0.0.1:8000/<photo_path_ou_image_path>`
-  - Exemplo: `http://127.0.0.1:8000/uploads/exams/<uuid>.png`
+### Ciclo de vida (`lifespan`)
 
-### Tabela de Endpoints
+Ao iniciar, o servidor:
 
-#### Médicos (`/doctors`)
-| Método | Endpoint | Parâmetros / Corpo | Descrição |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/doctors/` | JSON (`DoctorCreate`) | Cadastra um médico e gera sua credencial única (`201`) |
-| `GET` | `/doctors/` | Query: `offset`, `limit`, `search` | Lista médicos ativos com paginação e busca por nome |
-| `GET` | `/doctors/{doctor_id}` | Path: `doctor_id` (UUID) | Retorna detalhes do médico e lista de pacientes ativos vinculados |
-| `PATCH` | `/doctors/{doctor_id}` | Path: `doctor_id`, JSON (`DoctorUpdate`) | Atualiza parcialmente dados do médico |
-| `DELETE` | `/doctors/{doctor_id}` | Path: `doctor_id` | Realiza *soft delete* do médico (`204`) |
-| `PUT` | `/doctors/{doctor_id}/photo` | Multipart: `file` (JPG/PNG) | Adiciona ou substitui a foto de perfil do médico |
-| `DELETE` | `/doctors/{doctor_id}/photo` | Path: `doctor_id` | Remove a foto do disco e limpa `photo_path` (`204`) |
+1. cria as tabelas `doctors`, `patients` e `exams` no SQLite, se ainda não existirem;
+2. carrega o modelo `best.onnx` **uma única vez** na memória (`app.state.onnx_session`), reaproveitado em todas as requisições;
+3. expõe a pasta `uploads/` em `/uploads` para o frontend exibir fotos e tomografias.
 
-#### Pacientes (`/patients`)
-| Método | Endpoint | Parâmetros / Corpo | Descrição |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/patients/` | JSON (`PatientCreate`) | Cadastra paciente validando CPF e médico responsável (`201`) |
-| `GET` | `/patients/` | Query: `offset`, `limit`, `search`, `doctor_id` | Lista pacientes ativos (A–Z) com busca por nome/CPF e filtro por médico |
-| `GET` | `/patients/{patient_id}` | Path: `patient_id` (UUID) | Retorna ficha completa com `doctor`, `last_exam` e histórico `exams` |
-| `PATCH` | `/patients/{patient_id}` | Path: `patient_id`, JSON (`PatientUpdate`) | Atualiza parcialmente dados do paciente |
-| `DELETE` | `/patients/{patient_id}` | Path: `patient_id` | Realiza *soft delete* do paciente (`204`) |
-| `PUT` | `/patients/{patient_id}/photo` | Multipart: `file` (JPG/PNG) | Adiciona ou substitui a foto de perfil do paciente |
-| `DELETE` | `/patients/{patient_id}/photo` | Path: `patient_id` | Remove a foto do disco e limpa `photo_path` (`204`) |
+### Fluxo de registro de um exame (`POST /exams/`)
 
-#### Exames e IA (`/exams`)
-| Método | Endpoint | Parâmetros / Corpo | Descrição |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/exams/predict` | Multipart: `file` (JPG/PNG) | Executa predição de prévia via ONNX sem salvar no banco |
-| `POST` | `/exams/` | Multipart: `patient_id`, `doctor_id`, `file`, `observations` | Classifica a tomografia via ONNX, salva imagem e registra o exame (`201`) |
-| `GET` | `/exams/` | Query: `offset`, `limit`, `patient_id` | Lista exames ativos (mais recentes primeiro), filtrável por paciente |
-| `GET` | `/exams/{exam_id}` | Path: `exam_id` (UUID) | Retorna exame detalhado com resumos de `patient` e `doctor` |
-| `PATCH` | `/exams/{exam_id}` | Path: `exam_id`, JSON (`ExamUpdate`) | Atualiza apenas as observações clínicas do exame |
-| `DELETE` | `/exams/{exam_id}` | Path: `exam_id` | Realiza *soft delete* do exame (`204`) |
+1. Confirma que o paciente e o médico existem e não foram excluídos.
+2. Valida formato (JPG/PNG) e tamanho da imagem em memória.
+3. Executa a inferência no modelo ONNX **antes de gravar em disco**. Mesmo que o cliente já tenha usado `/exams/predict`, o servidor refaz a classificação para garantir a integridade do registro.
+4. Salva a imagem em `uploads/exams/<uuid>.<ext>`.
+5. Grava o exame no banco. Se o `commit` falhar, faz `rollback` e apaga o arquivo recém-gravado, evitando arquivos órfãos.
+
+### Regras de domínio
+
+| Entidade | Campos principais | Regras |
+| :--- | :--- | :--- |
+| **Médico** | `name`, `age` (21–99), `title` (`Dr.`/`Dra.`), `specialization`, `presentation`, `credential` | Credencial única gerada automaticamente (`00.000-00`) |
+| **Paciente** | `name`, `birth_date`, `age` (0–100), `sex` (`Masculino`/`Feminino`/`Outro`), `cpf`, `history`, `doctor_id` | CPF validado pelos dígitos verificadores, guardado só com os 11 dígitos e devolvido com máscara |
+| **Exame** | `img_path`, `result`, `confidence` (0–1), `observations` (até 1000), `patient_id`, `doctor_id` | O resultado vem do modelo; só as observações podem ser editadas depois |
+
+Os campos calculados `patients_count`, `exams_count` e `last_exam` ignoram registros excluídos logicamente.
 
 ---
 
-## 9. Exemplos Práticos de Uso
+## 5. Frontend em detalhes
 
-### 1. Cadastrar um médico
+Aplicação de página única (SPA) em **React 18 + TypeScript**, empacotada pelo **Vite**.
+
+- **Roteamento por hash:** o projeto tem um roteador próprio e simples ([`router.tsx`](frontend/src/router.tsx)), sem biblioteca externa. As URLs ficam como `http://localhost:5173/#/patients`.
+- **Páginas:**
+  - `#/dashboard` — visão geral e gráficos dos exames
+  - `#/patients` — lista, busca e cadastro de pacientes; ficha individual com exames
+  - `#/doctors` — lista, cadastro e edição de médicos
+- **Comunicação com a API:** centralizada em [`services/api.ts`](frontend/src/services/api.ts). Erros de validação do backend são traduzidos para mensagens por campo.
+- **Envio de exame:** o formulário em [`PatientExams.tsx`](frontend/src/components/PatientExams.tsx) mostra a pré-visualização da imagem, permite analisar antes de salvar e só então registra o exame.
+- **Dados remotos:** o hook `useFetch` cuida de carregamento e erro; `useDebounce` evita uma requisição a cada tecla na busca.
+
+---
+
+## 6. Modelo de IA (ONNX)
+
+- **Arquitetura:** Ultralytics `YOLO26s-cls` (classificação).
+- **Arquivo:** `backend/src/modules/exams/classification/best.onnx`.
+- **Execução:** `CPUExecutionProvider` do ONNX Runtime, sem necessidade de GPU, CUDA ou PyTorch.
+- **Entrada:** `float32`, formato `[1, 3, 224, 224]` (NCHW).
+- **Saída:** `float32`, formato `[1, 2]`, com probabilidades já normalizadas por Softmax no próprio grafo.
+- **Pré-processamento** (`preprocess_image`):
+  1. leitura dos bytes em memória e conversão para RGB;
+  2. recorte central quadrado e redimensionamento para `224 × 224`;
+  3. conversão para `float32` e normalização de `[0, 255]` para `[0, 1]`;
+  4. troca de `(H, W, C)` para `(C, H, W)` e inclusão do eixo de lote.
+- **Classes:** índice `0` → `COVID-19`; índice `1` → `Não COVID-19`. A confiança retornada é a probabilidade da classe prevista.
+
+Teste isolado da inferência, sem subir o servidor (a partir de `backend/`):
+
 ```bash
-curl -X POST [http://127.0.0.1:8000/doctors/](http://127.0.0.1:8000/doctors/) \
+uv run python -c "from pathlib import Path; from src.modules.exams.classification.inference import create_onnx_session, predict_covid; s = create_onnx_session(); print(predict_covid(s, Path('CAMINHO_DA_IMAGEM.png').read_bytes()))"
+```
+
+---
+
+## 7. Endpoints da API
+
+Documentação interativa (Swagger): `http://127.0.0.1:8000/docs` · ReDoc: `/redoc` · OpenAPI: `/openapi.json`.
+Arquivos enviados ficam acessíveis em `http://127.0.0.1:8000/uploads/...`.
+
+### Médicos (`/doctors`)
+
+| Método | Rota | Descrição |
+| :--- | :--- | :--- |
+| `POST` | `/doctors/` | Cadastra médico e gera a credencial (`201`) |
+| `GET` | `/doctors/` | Lista médicos. Query: `offset`, `limit`, `search` |
+| `GET` | `/doctors/{doctor_id}` | Detalhes do médico e seus pacientes ativos |
+| `PATCH` | `/doctors/{doctor_id}` | Atualização parcial |
+| `DELETE` | `/doctors/{doctor_id}` | Exclusão lógica (`204`) |
+| `PUT` | `/doctors/{doctor_id}/photo` | Envia ou substitui a foto (multipart: `file`) |
+| `DELETE` | `/doctors/{doctor_id}/photo` | Remove a foto (`204`) |
+
+### Pacientes (`/patients`)
+
+| Método | Rota | Descrição |
+| :--- | :--- | :--- |
+| `POST` | `/patients/` | Cadastra paciente, validando CPF e médico (`201`) |
+| `GET` | `/patients/` | Lista A–Z. Query: `offset`, `limit`, `search` (nome ou CPF), `doctor_id` |
+| `GET` | `/patients/{patient_id}` | Ficha com médico, `last_exam` e histórico de exames |
+| `PATCH` | `/patients/{patient_id}` | Atualização parcial |
+| `DELETE` | `/patients/{patient_id}` | Exclusão lógica (`204`) |
+| `PUT` | `/patients/{patient_id}/photo` | Envia ou substitui a foto (multipart: `file`) |
+| `DELETE` | `/patients/{patient_id}/photo` | Remove a foto (`204`) |
+
+### Exames (`/exams`)
+
+| Método | Rota | Descrição |
+| :--- | :--- | :--- |
+| `POST` | `/exams/predict` | Prévia da classificação, sem salvar nada (multipart: `file`) |
+| `POST` | `/exams/` | Classifica, salva a imagem e registra o exame (multipart: `patient_id`, `doctor_id`, `file`, `observations`) (`201`) |
+| `GET` | `/exams/` | Lista do mais recente ao mais antigo. Query: `offset`, `limit`, `patient_id` |
+| `GET` | `/exams/{exam_id}` | Exame com resumos de paciente e médico |
+| `PATCH` | `/exams/{exam_id}` | Atualiza apenas as observações |
+| `DELETE` | `/exams/{exam_id}` | Exclusão lógica (`204`) |
+
+---
+
+## 8. Exemplos com `curl`
+
+```bash
+# 1. Cadastrar médico
+curl -X POST http://127.0.0.1:8000/doctors/ \
   -H "Content-Type: application/json" \
-  -d '{
-    "name": "Carlos Mendes",
-    "age": 42,
-    "title": "Dr."
-  }'
-```
+  -d '{"name": "Carlos Mendes", "age": 42, "title": "Dr.", "specialization": "Pneumologia"}'
 
-### 2. Cadastrar um paciente vinculado ao médico
-```bash
-curl -X POST [http://127.0.0.1:8000/patients/](http://127.0.0.1:8000/patients/) \
+# 2. Cadastrar paciente (use o id do médico retornado acima)
+curl -X POST http://127.0.0.1:8000/patients/ \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Ana Beatriz Souza",
     "cpf": "52998224725",
     "birth_date": "1968-05-14",
-    "gender": "Feminino",
-    "observations": "Histórico de tosse seca há 4 dias.",
+    "age": 57,
+    "sex": "Feminino",
+    "history": "Tosse seca há 4 dias.",
     "doctor_id": "<UUID_DO_MEDICO>"
   }'
-```
 
-### 3. Testar a predição da IA (sem gravar no banco)
-```bash
-curl -X POST [http://127.0.0.1:8000/exams/predict](http://127.0.0.1:8000/exams/predict) \
+# 3. Prévia da classificação (não grava nada)
+curl -X POST http://127.0.0.1:8000/exams/predict \
   -F "file=@caminho/para/tomografia.png"
-```
 
-### 4. Registrar um exame completo com classificação automática
-```bash
-curl -X POST [http://127.0.0.1:8000/exams/](http://127.0.0.1:8000/exams/) \
+# 4. Registrar exame completo
+curl -X POST http://127.0.0.1:8000/exams/ \
   -F "patient_id=<UUID_DO_PACIENTE>" \
   -F "doctor_id=<UUID_DO_MEDICO>" \
   -F "observations=Tomografia axial de tórax sem contraste." \
   -F "file=@caminho/para/tomografia.png"
-```
 
-### 5. Enviar ou substituir foto de perfil (médico ou paciente)
-```bash
-curl -X PUT [http://127.0.0.1:8000/doctors/](http://127.0.0.1:8000/doctors/)<UUID_DO_MEDICO>/photo \
+# 5. Enviar foto de perfil
+curl -X PUT http://127.0.0.1:8000/doctors/<UUID_DO_MEDICO>/photo \
   -F "file=@caminho/para/foto.jpg"
 ```
 
 ---
 
-## 10. Limitações Conhecidas
+## 9. Limitações conhecidas
 
-- **Finalidade exclusivamente acadêmica:** o projeto foi desenvolvido para fins didáticos e demonstrativos. As predições geradas pelo modelo ONNX **não substituem avaliação, laudo ou diagnóstico médico profissional** e não possuem validação clínica ou regulatória.
-- **Ausência de autenticação e controle de acesso:** as rotas não implementam autenticação (como OAuth2/JWT) nem controle de permissões por perfil. Em ambiente produtivo com dados sensíveis de saúde, seriam obrigatórios autenticação, criptografia em trânsito (HTTPS) e adequação integral à LGPD.
-- **CORS permissivo (`allow_origins=["*"]`):** configurado de forma aberta para facilitar o desenvolvimento integrado com o frontend; deve ser restrito a domínios específicos antes de qualquer implantação em produção.
-- **Persistência em SQLite e disco local:** atende com simplicidade ao escopo acadêmico, porém possui limitações de escrita concorrente e escalabilidade horizontal. Em produção, recomenda-se migrar para PostgreSQL (com migrações versionadas via Alembic) e armazenamento de objetos (como S3 ou MinIO).
-- **Persistência de dados no Docker:** sem volumes montados para `/app/uploads` e para o banco de dados, os arquivos e registros gerados dentro do container são perdidos ao removê-lo.
-- **Formatos de imagem suportados:** o pipeline aceita exclusivamente imagens bidimensionais nos formatos `JPG`, `JPEG` e `PNG` com tamanho máximo de `10 MB`. Exames médicos volumétricos nativos (como DICOM `.dcm` ou NIfTI `.nii`/`.nii.gz`) precisam ser convertidos previamente para imagem 2D.
-- **Inferência restrita à CPU:** a sessão ONNX usa `CPUExecutionProvider`. Para cenários com alta concorrência de uploads simultâneos, seria indicado adotar filas assíncronas ou execução acelerada em GPU.
-- **Paginação direta:** as rotas de listagem usam `offset` e `limit` retornando arrays diretos, sem metadados de contagem total global no envelope da resposta.
+- **Uso acadêmico:** o modelo não tem validação clínica. Não use para decisões médicas reais.
+- **Sem autenticação:** não há login nem controle de permissões. Em produção com dados de saúde seriam obrigatórios autenticação, HTTPS e adequação à LGPD.
+- **CORS aberto** (`allow_origins=["*"]`): facilita o desenvolvimento e deve ser restrito antes de qualquer implantação.
+- **SQLite e disco local:** simples para o escopo acadêmico, mas limitados para escrita concorrente e escala. Em produção, prefira PostgreSQL com migrações e armazenamento de objetos.
+- **Limite de imagem diferente entre as partes:** o backend aceita imagens de até **10 MB**, mas o frontend anuncia e valida **20 MB**. Arquivos entre 10 e 20 MB passam no frontend e são recusados pelo backend.
+- **Formatos:** apenas JPG, JPEG e PNG. Exames volumétricos (DICOM, NIfTI) precisam ser convertidos para imagem 2D antes.
+- **Inferência só em CPU:** suficiente para o uso atual; para muitos envios simultâneos seria indicado usar filas ou GPU.
+- **Paginação simples:** as listagens usam `offset` e `limit` e devolvem apenas a lista, sem o total de registros.
 
 ---
 
-## 11. Autor
+## 10. Autor
 
-**Carlos Vitor Taleires Rodrigues**  
-Projeto Final — Disciplina de Programação Avançada  
-Contato: `cvtaleires@gmail.com`
+**Carlos Vitor Taleires Rodrigues**
+Projeto Final — Disciplina de Programação Avançada

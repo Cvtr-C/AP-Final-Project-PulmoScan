@@ -1,0 +1,140 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --blue-950: #071a3b;
+  --blue-900: #0a2450;
+  --blue-700: #6ea8ff;
+  --blue-600: #82b5ff;
+  --blue-100: #1b3558;
+  --blue-50: #172a45;
+  --teal: #21a5aa;
+  --teal-dark: #16868c;
+  --teal-bg: #153b42;
+  --green: #58c98a;
+  --green-bg: #173d2d;
+  --red: #ff7777;
+  --red-bg: #48272d;
+  --bg: #0b1424;
+  --surface: #142137;
+  --border: #2b3b55;
+  --text: #e8eef8;
+  --text-muted: #a5b4ca;
+  --shadow: 0 5px 18px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="dark"] body {
+  background: linear-gradient(180deg, #0d182a 0%, #0a1220 100%) fixed;
+  color: var(--text);
+}
+:root[data-theme="dark"] .topbar {
+  background: rgba(20, 33, 55, 0.94);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .sidebar {
+  background: linear-gradient(180deg, #0a2450, #061735);
+}
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .doctor-profile-card,
+:root[data-theme="dark"] .exam-modal,
+:root[data-theme="dark"] .exam-item,
+:root[data-theme="dark"] .exam-prediction {
+  background: var(--surface);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .search-field,
+:root[data-theme="dark"] .button,
+:root[data-theme="dark"] .icon-button,
+:root[data-theme="dark"] .input,
+:root[data-theme="dark"] .plain-input {
+  background: #101c30;
+  color: var(--text);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .input input,
+:root[data-theme="dark"] .input select,
+:root[data-theme="dark"] .input textarea,
+:root[data-theme="dark"] .input select option,
+:root[data-theme="dark"] .plain-input option {
+  background: #142137;
+  color: var(--text);
+}
+:root[data-theme="dark"] .search-field input,
+:root[data-theme="dark"] .plain-input {
+  color: var(--text);
+}
+:root[data-theme="dark"] .data-table th,
+:root[data-theme="dark"] .doctor-rows__head,
+:root[data-theme="dark"] .info-block__title,
+:root[data-theme="dark"] .doctor-profile-card__heading,
+:root[data-theme="dark"] .section-bar,
+:root[data-theme="dark"] .segmented,
+:root[data-theme="dark"] .input--readonly,
+:root[data-theme="dark"] .exam-item__thumb--empty,
+:root[data-theme="dark"] .exam-image-placeholder {
+  background: #1c2b43;
+  color: var(--text);
+}
+:root[data-theme="dark"] .data-table tbody tr:hover,
+:root[data-theme="dark"] .doctor-row:hover,
+:root[data-theme="dark"] .doctor-tabs__tab:hover {
+  background: #1a2b43;
+}
+:root[data-theme="dark"] .doctor-row--active,
+:root[data-theme="dark"] .patient-row--active {
+  background: #1b3558;
+}
+:root[data-theme="dark"] .exam-create-form {
+  background: #101c30;
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .info-panel__hero {
+  background: linear-gradient(180deg, #1b3558, #142b49);
+}
+:root[data-theme="dark"] .info-panel__example strong {
+  background: #1b3558;
+  color: #a9ceff;
+}
+:root[data-theme="dark"] .button--outline {
+  background: #142137;
+  color: #a9ceff;
+  border-color: #45638c;
+}
+:root[data-theme="dark"] .button--primary,
+:root[data-theme="dark"] .button--teal {
+  color: #fff;
+}
+:root[data-theme="dark"] .icon-button--danger {
+  background: #2a1b27;
+  border-color: #65404a;
+}
+:root[data-theme="dark"] .profile-photo-picker__preview {
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .theme-toggle {
+  background: #1b2b43;
+  border-color: #405675;
+  color: #f5d58a;
+}
+:root[data-theme="dark"] .theme-toggle:hover {
+  background: #243b5a;
+}
+:root[data-theme="dark"] .dashboard-bars__track {
+  background: #1b3558;
+}
+:root[data-theme="dark"] .dashboard-panel__tag {
+  background: #1b3558;
+  color: #a9ceff;
+}
+:root[data-theme="dark"] .doctor-profile-card__content p {
+  color: var(--text);
+}
+:root[data-theme="dark"] .avatar--placeholder {
+  background: #1b3558;
+  color: #a9ceff;
+}
+:root[data-theme="dark"] .state--error .button {
+  color: var(--text);
+}
+:root[data-theme="dark"] ::placeholder {
+  color: #8293ad;
+  opacity: 1;
+}

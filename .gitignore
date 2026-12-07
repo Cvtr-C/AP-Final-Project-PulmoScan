@@ -1,4 +1,7 @@
-# Python-generated files
+dist/
+node_modules/
+.env
+
 __pycache__/
 *.py[oc]
 build/
@@ -6,7 +9,6 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
 .venv
 
 database.db
