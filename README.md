@@ -317,14 +317,16 @@ curl -X PUT http://127.0.0.1:8000/doctors/<UUID_DO_MEDICO>/photo \
 - **Sem autenticação:** não há login nem controle de permissões. Em produção com dados de saúde seriam obrigatórios autenticação, HTTPS e adequação à LGPD.
 - **CORS aberto** (`allow_origins=["*"]`): facilita o desenvolvimento e deve ser restrito antes de qualquer implantação.
 - **SQLite e disco local:** simples para o escopo acadêmico, mas limitados para escrita concorrente e escala. Em produção, prefira PostgreSQL com migrações e armazenamento de objetos.
-- **Limite de imagem diferente entre as partes:** o backend aceita imagens de até **10 MB**, mas o frontend anuncia e valida **20 MB**. Arquivos entre 10 e 20 MB passam no frontend e são recusados pelo backend.
 - **Formatos:** apenas JPG, JPEG e PNG. Exames volumétricos (DICOM, NIfTI) precisam ser convertidos para imagem 2D antes.
 - **Inferência só em CPU:** suficiente para o uso atual; para muitos envios simultâneos seria indicado usar filas ou GPU.
 - **Paginação simples:** as listagens usam `offset` e `limit` e devolvem apenas a lista, sem o total de registros.
 
 ---
 
-## 10. Autor
+## 10. Autores
 
 **Carlos Vitor Taleires Rodrigues**
+
+**Antonio Henrique de Souza Izidio**
+
 Projeto Final — Disciplina de Programação Avançada
