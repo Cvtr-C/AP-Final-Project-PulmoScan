@@ -326,6 +326,7 @@ curl -X PUT http://127.0.0.1:8000/doctors/<UUID_DO_MEDICO>/photo \
 ## 10. Autores
 
 **Carlos Vitor Taleires Rodrigues**
+
 **Antonio Henrique de Souza Izidio**
 
 Projeto Final — Disciplina de Programação Avançada
