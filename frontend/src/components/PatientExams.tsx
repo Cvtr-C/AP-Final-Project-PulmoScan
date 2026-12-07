@@ -362,7 +362,7 @@ function ExamCreateForm({
               onChange={selectFile}
             />
           </label>
-          <span className="field__hint">Formatos JPG ou PNG • até 20 MB</span>
+          <span className="field__hint">Formatos JPG ou PNG • até 10 MB</span>
           {previewUrl && (
             <img
               src={previewUrl}
